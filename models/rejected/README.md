@@ -25,8 +25,8 @@ uv run python models/rejected/survival_model.py
 | `pseudo_label.py` | Pseudo-labelling the test set | A recorded negative result |
 | `rf_baseline.py` | The earliest RandomForest baseline (0.43615) | Superseded. Standalone: reads `datasets/train.csv` directly, uses its own feature function, and writes `rf_predictions.csv`. Retained only as the starting point of the progression |
 
-Measured deltas for all of these, against the 0.0005 fold-noise threshold, are in
-`docs/experiment-ledger.html`.
+Measured deltas against the 0.0005 fold-noise threshold are summarised in
+`REPORT.md` §1.5 and §1.7.
 
 **The pattern.** Every model here that was merely a *different algorithm* over the
 same view of a customer received weight 0.00. The three models that earned weight

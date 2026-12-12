@@ -14,8 +14,8 @@ items. Two companion documents carry the detail:
 
 | Document | Covers |
 |---|---|
-| `docs/methodology-report.html` | What the final model is, how each component turns a customer into a probability (walked through with a real customer and a real decision tree), how the weights were chosen, strengths and weaknesses, what was left untried |
-| `docs/experiment-ledger.html` | All 41 experiments with measured deltas against a 0.0005 noise threshold, grouped by category, with the reason each did or did not work |
+| `Methodology.md` | A shorter walkthrough of the final approach: cleaning, feature families, validation, model selection, ensembling and limitations |
+| `models/rejected/README.md` | Every rejected model script, its OOF log loss and why it was dropped |
 
 ---
 
@@ -198,7 +198,7 @@ Rejected (all weight 0.00 in the final search):
 | 1D-CNN | 0.42601 | 0.78745 | Correlated 0.9924 with the GRU — different architecture, identical signal; split the sequence weight rather than adding to it |
 | Autoencoder | 0.42685 | 0.78516 | Reconstruction loss was a straight cost against classification |
 | MLP | 0.42882 | 0.78296 | Displaced entirely once the GRU was added |
-| CatBoost, ExtraTrees, logistic regression, multi-task GRU | — | — | See `docs/experiment-ledger.html`; all weight 0.00 |
+| CatBoost, ExtraTrees, logistic regression, multi-task GRU | — | — | All weight 0.00; see §1.7 and `models/rejected/README.md` |
 
 **Tuning.** 135 LightGBM configurations were tested across three sweeps (40
 coarse, 60 fine, and one scored by blend rather than solo performance). The
@@ -384,7 +384,7 @@ state is required — the pipeline is plain scripts.
 | `models/seq_model.py` | GRU: 150 fold fits + 5-seed full-data refit |
 | `models/tabpfn_model.py` | TabPFN: 30 fold fits + 3-seed full-data refit |
 | `models/blend.py` | Weight-simplex search on OOF log loss, plus the nested-CV calibration check |
-| `artifacts/tabpfn_6rep/README.md` | The exact rebuild recipe for the final file, from saved vectors |
+| `artifacts/tabpfn_6rep/tabpfn_model_6rep.py` | The exact TabPFN script behind the final file's saved vectors (rebuild recipe in §5, Option A) |
 
 **Supporting code — experiments and analysis, not on the final path:**
 
@@ -425,12 +425,12 @@ floating-point precision:
 
 ```
 max |reconstructed − submitted| = 9.7e-17    (submissions/submission_tabpfn6.csv)
-max |reconstructed − submitted| = 9.7e-17    (submissions/submission_tabpfn3.csv)
+max |reconstructed − submitted| = 9.7e-17    (submissions/old_submissions/submission_tabpfn3.csv)
 ```
 
-The second-best submission, `submissions/submission_tabpfn3.csv` (0.40995), reconstructs
+The second-best submission, `submissions/old_submissions/submission_tabpfn3.csv` (0.40995), reconstructs
 exactly the same way from `artifacts/tabpfn_3rep/`. The other twelve
-`submission_*.csv` files in the repository are the earlier steps of the
+`submission_*.csv` files in `submissions/old_submissions/` are the earlier steps of the
 progression in §1.7 and are retained as the experimental record.
 
 ## 4. Processed / Cleaned Dataset(s)
@@ -439,7 +439,6 @@ progression in §1.7 and are retained as the experimental record.
 |---|---|
 | `datasets/train.csv`, `datasets/test.csv` | Competition-provided, unmodified |
 | `datasets/train_clean.csv` | Committed. **Fully regenerable** — `train.csv` with the two category substitutions of §1.2, i.e. `common.clean()` applied. Regeneration command below; verified byte-identical to the committed file. |
-| `datasets/train2.csv` | An intermediate from the cleaning notebook (`train.csv` without `client_id`). Read by no code on the final path; retained only for completeness. |
 
 **Out-of-fold vectors are committed as well.** `artifacts/oof_lgbm.npy`,
 `artifacts/oof_seq.npy` and `artifacts/tabpfn_6rep/oof_tabpfn_6rep.npy` (188 KB each)
@@ -471,7 +470,7 @@ artifacts/test_seq.npy                      GRU test predictions
 artifacts/tabpfn_6rep/test_tabpfn_6rep.npy  TabPFN test predictions → submissions/submission_tabpfn6.csv (0.40982)
 artifacts/tabpfn_6rep/oof_tabpfn_6rep.npy   TabPFN out-of-fold predictions (OOF 0.42345)
 artifacts/tabpfn_6rep/tabpfn_model_6rep.py  The exact script that generated them
-artifacts/tabpfn_3rep/…                     The 3-repeat configuration → submissions/submission_tabpfn3.csv (0.40995)
+artifacts/tabpfn_3rep/…                     The 3-repeat configuration → submissions/old_submissions/submission_tabpfn3.csv (0.40995)
 ```
 
 ## 5. README / Reproduction Instructions
@@ -549,7 +548,7 @@ the vectors are committed.
 
 `models/blend.py` writes `.output/predictions_blend.csv` on the retraining path. The
 submitted `submissions/submission_tabpfn6.csv` was produced by the explicit weighted average
-in Option A above, recorded verbatim in `artifacts/tabpfn_6rep/README.md`.
+in Option A above.
 
 ## 6. Final Model Information
 
@@ -640,14 +639,12 @@ carries 0.25 of the final blend.
 competition were read. Five techniques were taken from them and tested: DART
 boosting, very high `min_data_in_leaf`, `feature_fraction_bynode`, recency-window
 aggregates, and within-customer ranks. **None were adopted** — all measured worse
-under cross-validation, with the numbers recorded in
-`docs/experiment-ledger.html` and summarised in §1.7. The techniques were
+under cross-validation, with the numbers summarised in §1.7. The techniques were
 re-implemented from their descriptions in order to be tested.
 
 **AI tools and coding agents.** **Claude Code (Anthropic) was used throughout**
 the project — for writing and refactoring the model and feature-engineering code,
-running and analysing experiments, and drafting this report and the two companion
-documents in `docs/`. All modelling decisions were taken on measured
+running and analysing experiments, and drafting this report and `Methodology.md`. All modelling decisions were taken on measured
 cross-validation results, every number reported here was produced by the code in
 this repository, and the final submission was selected and submitted by the team.
 
@@ -665,9 +662,9 @@ other than the pretrained TabPFN weights disclosed above.
 
 | Item | Where |
 |---|---|
-| Local validation scores | §1.5 (per model) and §1.6 (per blend); full set in `docs/experiment-ledger.html` |
+| Local validation scores | §1.5 (per model) and §1.6 (per blend); rejected models in `models/rejected/README.md` |
 | Leaderboard score for the submitted file | 0.40982 for `submissions/submission_tabpfn6.csv` (§3); full progression in §1.7 |
-| Experiment / model comparison results | `docs/experiment-ledger.html` — all 41 experiments with measured deltas |
+| Experiment / model comparison results | §1.5 and §1.7, plus `models/rejected/README.md` for each rejected model |
 | Saved model files | `artifacts/` — prediction vectors rather than model binaries, which is what makes the expensive TabPFN run reproducible in seconds (§4) |
 | Environment file | `requirements.txt`, `uv.lock`, and `pyproject.toml` for the top-level set; `tabpfn` is now a declared dependency |
 
