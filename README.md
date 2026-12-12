@@ -20,7 +20,7 @@ These are constructed in the following files:
 This file contains the functions which are called in every model. This includes ```clean()``` which cleans the dataset to the same standard, ```features()``` which calculates the features for each dataset, ```load()``` which loads the datasets and ```folds()``` which standardises the OOF predictions.
 2. ```lgbm_model.py```  
 This is the file which contains the LightGBM model
-3. ```seg_model.py```  
+3. ```seq_model.py```  
 This is the file which contains the bidirectional GRU model
 4. ```tabpfn_model.py```  
 This is the file which contains the TabPFN model
@@ -35,9 +35,11 @@ To save time, we have saved the prediction vectors such that the exact submitted
 
 | File | What it is |
 |---|---|
-| `tabpfn_model_6rep.py` | The exact script that generated the vectors below |
-| `oof_tabpfn_6rep.npy` | Out-of-fold predictions, 24,000 rows (OOF log loss 0.42345) |
-| `test_tabpfn_6rep.npy` | Test predictions, 6,000 rows (mean 0.2154) |
+| `artifacts/test_lgbm_full.npy` | LightGBM test predictions (pure full-data refit) |
+| `artifacts/test_seq.npy` | GRU test predictions |
+| `artifacts/tabpfn_6rep/test_tabpfn_6rep.npy` | TabPFN test predictions, 6,000 rows (mean 0.2154) |
+| `artifacts/tabpfn_6rep/oof_tabpfn_6rep.npy` | TabPFN out-of-fold predictions, 24,000 rows (OOF log loss 0.42345) |
+| `artifacts/tabpfn_6rep/tabpfn_model_6rep.py` | The exact TabPFN script that generated the two vectors above |
 
 The following code can be run to reproduce the results without retraining.
 ```python
@@ -59,7 +61,7 @@ downloads pretrained weights:
 # 1. Install dependencies
 uv sync                                                             # everything in pyproject.toml
 
-# 2. Train the three models (2 and 3 can run in either order; TabPFN needs a token)
+# 2. Train the three models (any order; TabPFN needs a token)
 uv run python models/lgbm_model.py                                  # LightGBM        ~10 min
 uv run python models/seq_model.py                                   # Bidirectional GRU  ~50 min
 
@@ -67,7 +69,7 @@ uv run python models/seq_model.py                                   # Bidirectio
 # (accept the licence on the "Licenses" tab — the key alone is not enough)
 TABPFN_TOKEN="<token>" uv run python models/tabpfn_model.py         # TabPFN  ~1h on Apple GPU (mps) / ~3h 10m on CPU
 
-# 4. Blend — this writes the final submission
+# 3. Blend — this writes the final submission
 uv run python models/blend.py
 
 ```
@@ -100,8 +102,9 @@ then set `TABPFN_TOKEN`.
 | TabPFN | 6 partitions → 30 fits, `n_estimators=4` | `models/tabpfn_model.py` |
 | Blend weights | searched on OOF log loss, 0.05 grid | `models/blend.py` |
 
-All three models additionally refit on all 24,000 rows and average that with
-the fold ensemble for the test predictions.
+All three models additionally refit on all 24,000 rows. The GRU and TabPFN test
+predictions average that refit with the fold ensemble. LightGBM's component in the
+final blend is the pure full-data refit (`test_lgbm_full.npy`).
 
 ## Files
 
@@ -150,18 +153,18 @@ needs to be run before step 3.
                                                                                                       
     [ datasets/train_clean.csv & test.csv ]                                                           
                        │                                                                              
-                       ▼  Step 1: Data Cleaning (models/common.py:L29-36)                             
+                       ▼  Step 1: Data Cleaning (models/common.py:L31-44)                             
              [ Collapsed Categories ]                                                                 
                        │                                                                              
              ┌─────────┴──────────────────────────────────────────┐                                   
              ▼                                                    ▼                                   
     Step 2A: 81 Tabular Features                      Step 2B: 6x8 Temporal Panel                     
-    (models/common.py:L39-142)                         (models/seq_model.py:L40-68)                   
+    (models/common.py:L47-148)                         (models/seq_model.py:L40-67)                   
              │                                                    │                                   
              ├──────────────────────────┐                         │                                   
              ▼                          ▼                         ▼                                   
        Step 3: LightGBM           Step 5: TabPFN            Step 4: Bi-GRU                            
-      (models/model.py)      (models/tabpfn_model.py)    (models/seq_model.py)                        
+   (models/lgbm_model.py)  (models/tabpfn_model.py)    (models/seq_model.py)                        
        90 trees + refit          30 fits + refit           150 nets + refit                           
              │                          │                         │                                   
              └──────────────────────────┼─────────────────────────┘                                   
